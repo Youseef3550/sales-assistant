@@ -1,0 +1,101 @@
+# Assignment 23 — Module 5: Putting It All Together — Sales Assistant
+
+Capstone Deep Agent project. Combines everything from Modules 1-4:
+- **Planning** — built-in `write_todos` tool from `deepagents`
+- **Delegation** — a subagent team (`lead_researcher`, `email_writer`)
+- **Memory** — `core/AGENTS.md` loaded at startup (persistent team knowledge)
+- **Tools** — mock CRM (`get_lead_info`, `log_activity`) + mock company research (`search_company`)
+- **Local deployment** — `langgraph.json` + `langgraph dev` (LangGraph Studio)
+
+## Project structure
+```
+sales-assistant/
+├── core/
+│   ├── __init__.py
+│   ├── main.py        # orchestrator + subagent team (the agent graph)
+│   ├── tools.py        # mock CRM + company research tools
+│   └── AGENTS.md        # persistent memory file
+├── langgraph.json       # local deployment config
+├── pyproject.toml
+├── requirements.txt
+├── .env.example
+└── .gitignore
+```
+
+## Architecture
+
+```
+User request ("prepare outreach for lead_001")
+        │
+        ▼
+  Orchestrator (main.py: agent)
+        │
+        ├──► task → lead_researcher subagent
+        │        (get_lead_info, search_company)
+        │        returns: research notes only
+        │
+        ├──► task → email_writer subagent
+        │        (given research notes)
+        │        returns: drafted email only
+        │
+        └──► log_activity tool (orchestrator calls directly)
+        │
+        ▼
+  Final outreach email returned to user
+```
+
+Each subagent runs in its **own isolated context window** and only returns
+a final result to the orchestrator — this keeps the orchestrator's context
+small even though a lot of work happened underneath.
+
+## Setup
+```bash
+python3.12 -m venv venv
+source venv/bin/activate        # venv\Scripts\activate on Windows
+pip install -r requirements.txt
+
+cp .env.example .env
+# put your real Groq key inside .env -> GROQ_API_KEY=...
+```
+
+## Run locally (script)
+```bash
+python -m core.main
+```
+This runs the full flow for `lead_001` and prints the final email.
+Change the lead by editing the last line of `core/main.py`:
+```python
+run("lead_002")
+```
+
+## Run locally (deployed — Lesson 2: Local Deployment)
+This spins up a local LangGraph API server + LangGraph Studio UI so you can
+watch the graph execute step by step, inspect each subagent call, and chat
+with the agent interactively.
+
+```bash
+langgraph dev
+```
+This opens a local server (default `http://127.0.0.1:2024`) and a Studio
+UI link in your terminal. Open the Studio link, pick the `sales_assistant`
+graph, and send a message like:
+```
+Prepare outreach for lead_id: lead_001
+```
+You'll see the orchestrator node, the `task` calls to each subagent, and
+the tool calls, all visualized live.
+
+## What to show/explain in your recording
+
+1. **The complete project**: walk through the folder structure — orchestrator, subagents, tools, memory file.
+2. **The architecture**: draw/describe the diagram above — how a request flows from orchestrator → subagents → tools → final answer.
+3. **The implementation**: open `core/main.py`, point at `lead_researcher_subagent` and `email_writer_subagent`, explain their separate responsibilities and isolated context. Point at `core/AGENTS.md` and explain it's loaded as persistent memory.
+4. **Local deployment**: run `langgraph dev`, open Studio, show the graph visually.
+5. **Final execution and results**: send a real request (either via `python -m core.main` or through Studio) and show the final personalized email that comes out, plus the CRM activity log.
+
+## Submission checklist
+- [ ] Push this project to a public GitHub repo, submit the repo link
+- [ ] Record video covering the 5 points above
+- [ ] Upload video to Google Drive, set sharing to "Anyone with the link"
+- [ ] Paste both links (GitHub + Drive) into your 7Bots internship workspace
+- [ ] (Optional) LinkedIn post tagging 7Bots.ai
